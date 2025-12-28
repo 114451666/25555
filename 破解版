@@ -1,0 +1,2400 @@
+if game.GameId == 7709344486 then  --- Doors Lobby
+game:GetService("StarterGui"):SetCore("SendNotification",{
+	Title = "Rb脚本中心付费版：", -- Required
+	Text = "正在加载...偷走脑红...", -- Required
+	Icon = "rbxassetid://119970903874014" -- Optional
+})
+
+game:GetService("ProximityPromptService").PromptButtonHoldBegan:Connect(function(prompt)
+  fireproximityprompt(prompt)
+end)
+local Doors
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local hrp = character:WaitForChild("HumanoidRootPart")
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MovementControlGui"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local backgroundFrame = Instance.new("Frame")
+backgroundFrame.Name = "Background"
+backgroundFrame.Size = UDim2.new(0, 220, 0, 60)
+backgroundFrame.Position = UDim2.new(1, -230, 0, 10)
+backgroundFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+backgroundFrame.BorderSizePixel = 0
+backgroundFrame.Active = true
+backgroundFrame.Parent = screenGui
+
+local uiCornerBg = Instance.new("UICorner")
+uiCornerBg.CornerRadius = UDim.new(0, 10)
+uiCornerBg.Parent = backgroundFrame
+
+local buttonFrame = Instance.new("Frame")
+buttonFrame.Name = "ButtonFrame"
+buttonFrame.Size = UDim2.new(0, 200, 0, 30)
+buttonFrame.Position = UDim2.new(0, 10, 0, 5)
+buttonFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+buttonFrame.BorderSizePixel = 0
+buttonFrame.Parent = backgroundFrame
+
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 10)
+uiCorner.Parent = buttonFrame
+
+local uiGradient = Instance.new("UIGradient")
+uiGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(180, 100, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(130, 50, 230))
+})
+uiGradient.Rotation = 45
+uiGradient.Parent = buttonFrame
+
+local uiStroke = Instance.new("UIStroke")
+uiStroke.Thickness = 2
+uiStroke.Color = Color3.fromRGB(50, 50, 50)
+uiStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+uiStroke.Parent = buttonFrame
+
+local textButton = Instance.new("TextButton")
+textButton.Name = "MainButton"
+textButton.Size = UDim2.new(1, -10, 1, -10)
+textButton.Position = UDim2.new(0, 5, 0, 5)
+textButton.BackgroundTransparency = 1
+textButton.Text = "开始"
+textButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+textButton.TextSize = 18
+textButton.Font = Enum.Font.GothamBold
+textButton.Parent = buttonFrame
+
+local subtitleLabel = Instance.new("TextLabel")
+subtitleLabel.Name = "Subtitle"
+subtitleLabel.Size = UDim2.new(1, -20, 0, 15)
+subtitleLabel.Position = UDim2.new(0, 10, 0, 40)
+subtitleLabel.BackgroundTransparency = 1
+subtitleLabel.Text = "Rb脚本中心付费版"
+subtitleLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+subtitleLabel.TextSize = 12
+subtitleLabel.Font = Enum.Font.Gotham
+subtitleLabel.TextXAlignment = Enum.TextXAlignment.Center
+subtitleLabel.Parent = backgroundFrame
+
+do
+    local dragging, dragStart, startPos
+    backgroundFrame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = backgroundFrame.Position
+        end
+    end)
+    backgroundFrame.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            backgroundFrame.Position = UDim2.new(
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+local itemName = "Laser Cape"
+local normalSpeed = 20
+local speed = 650
+local speedConnection = nil
+local isSpeedActive = false
+local isActive = false
+
+local customPart, followConn, slowConn
+
+local function FindDelivery()
+    local plots = workspace:FindFirstChild("Plots")
+    if not plots then return nil,nil end
+    for _, plot in pairs(plots:GetChildren()) do
+        local sign = plot:FindFirstChild("PlotSign")
+        if sign then
+            local yourBase = sign:FindFirstChild("YourBase")
+            if yourBase and yourBase.Enabled then
+                local hitbox = plot:FindFirstChild("DeliveryHitbox")
+                if hitbox and hitbox:IsA("BasePart") then
+                    local cf = hitbox.CFrame
+                    local size = hitbox.Size / 2
+                    local offset = -cf.LookVector * (size.Z + 10)
+                    return hitbox, cf.Position + offset, cf.LookVector
+                end
+            end
+        end
+    end
+    return nil,nil,nil
+end
+
+function addpart()
+    if customPart then return end
+    local hitbox,pos = FindDelivery()
+    if not hitbox then return end
+    local part = Instance.new("Part")
+    part.Size = Vector3.new(10,5,10)
+    part.Anchored = true
+    part.Position = pos
+    part.Color = Color3.fromRGB(255,0,0)
+    part.Material = Enum.Material.Neon
+    part.Parent = workspace
+    customPart = part
+    followConn = RunService.Heartbeat:Connect(function()
+        if customPart and hitbox and hitbox.Parent then
+            local cf = hitbox.CFrame
+            local size = hitbox.Size/4
+            local offset = -cf.LookVector * (size.Z+15)
+            customPart.CFrame = CFrame.new(cf.Position+offset)
+        end
+    end)
+    slowConn = RunService.Heartbeat:Connect(function()
+        if customPart then
+            for _,plr in pairs(Players:GetPlayers()) do
+                if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                    local hrp2 = plr.Character.HumanoidRootPart
+                    local hum = plr.Character:FindFirstChild("Humanoid")
+                    if hum and (hrp2.Position - customPart.Position).Magnitude <= 20 then
+                        hum.WalkSpeed = 0.1
+                        hum.JumpPower = 0.1
+                    end
+                end
+            end
+        end
+    end)
+end
+
+function removepart()
+    if customPart then customPart:Destroy() customPart = nil end
+    if followConn then followConn:Disconnect() end
+    if slowConn then slowConn:Disconnect() end
+end
+
+local floor1 = {
+    Vector3.new(-457, -8, -100), Vector3.new(-457, -8, 7), Vector3.new(-456, -8, 114), Vector3.new(-456, -8, 221),
+    Vector3.new(-363, -8, 221), Vector3.new(-364, -8, 112), Vector3.new(-365, -8, 4), Vector3.new(-364, -8, -103)
+}
+local floor2 = {
+    Vector3.new(-522, 12, -132), Vector3.new(-521, 12, -25), Vector3.new(-523, 12, 83), Vector3.new(-521, 12, 190),
+    Vector3.new(-300, 12, -70), Vector3.new(-298, 12, 36), Vector3.new(-299, 12, 143), Vector3.new(-299, 12, 250)
+}
+local floor2Secondary = {
+    [Vector3.new(-522, 12, -132)] = Vector3.new(-463, -8, -129),
+    [Vector3.new(-521, 12, -25)] = Vector3.new(-471, -8, -32),
+    [Vector3.new(-523, 12, 83)] = Vector3.new(-469, -8, 81),
+    [Vector3.new(-521, 12, 190)] = Vector3.new(-468, -8, 188),
+    [Vector3.new(-300, 12, -70)] = Vector3.new(-351, -8, -68),
+    [Vector3.new(-298, 12, 36)] = Vector3.new(-351, -8, 39),
+    [Vector3.new(-299, 12, 143)] = Vector3.new(-350, -8, 146),
+    [Vector3.new(-299, 12, 250)] = Vector3.new(-353, -8, 251)
+}
+
+local function getCurrentFloor()
+    local yPos = hrp.Position.Y
+    if yPos >= -8 and yPos <= -1 then
+        return floor1, "floor1"
+    elseif yPos >= 8 and yPos <= 15 then
+        return floor2, "floor2"
+    elseif yPos >= 16 then
+        return nil, "floor3"
+    else
+        return floor1, "floor1"
+    end
+end
+
+local function checkFloor3()
+    local _, floorName = getCurrentFloor()
+    if floorName == "floor3" then
+        StarterGui:SetCore("SendNotification", {
+            Title = "Jack 827",
+            Text = "不支持三楼",
+            Duration = 10
+        })
+        return true
+    end
+    return false
+end
+
+local function enableSpeedBoost()
+    if speedConnection then
+        speedConnection:Disconnect()
+    end
+    isSpeedActive = true
+    speedConnection = RunService.Heartbeat:Connect(function()
+        if humanoid and hrp and humanoid.MoveDirection.Magnitude > 0 then
+            local moveDir = humanoid.MoveDirection
+            hrp.Velocity = Vector3.new(moveDir.X * speed, hrp.Velocity.Y, moveDir.Z * speed)
+        end
+    end)
+end
+local function disableSpeedBoost()
+    if speedConnection then
+        speedConnection:Disconnect()
+        speedConnection = nil
+    end
+    isSpeedActive = false
+    humanoid.WalkSpeed = normalSpeed
+    hrp.Velocity = Vector3.new(0, hrp.Velocity.Y, 0)
+end
+
+function stopAll()
+    isActive = false
+    disableSpeedBoost()
+    if humanoid then
+        humanoid.PlatformStand = false
+    end
+    if hrp then
+        hrp.Velocity = Vector3.new(0, hrp.Velocity.Y, 0)
+    end
+end
+
+local function findClosestLocation(floor)
+    local closestLocation = nil
+    local shortestDistance = math.huge
+    for _, location in ipairs(floor) do
+        local distance = (hrp.Position - location).Magnitude
+        if distance < shortestDistance then
+            shortestDistance = distance
+            closestLocation = location
+        end
+    end
+    return closestLocation
+end
+
+local function useRemoteOnce()
+    local remote = ReplicatedStorage:FindFirstChild("Packages")
+    if remote then
+        remote = remote:FindFirstChild("Net")
+        if remote then
+            remote = remote:FindFirstChild("RE/UseItem")
+            if remote and game.Players.LocalPlayer.Character:FindFirstChild("LeftUpperArm") then
+                local args = {
+                    Vector3.new(-309.9, -4.71, 221.58),
+                    game.Players.LocalPlayer.Character:WaitForChild("LeftUpperArm")
+                }
+                remote:FireServer(unpack(args))
+            end
+        end
+    end
+end
+
+local function autoWalkTo(targetPosition, walkSpeed)
+    walkSpeed = walkSpeed or 50
+    local reached = false
+    spawn(function()
+        while not reached and character and hrp and isActive do
+            local direction = (targetPosition - hrp.Position)
+            local distance = direction.Magnitude
+            if distance < 1.4 then
+                reached = true
+                break
+            end
+            direction = direction.Unit
+            hrp.Velocity = Vector3.new(direction.X * walkSpeed, hrp.Velocity.Y, direction.Z * walkSpeed)
+            task.wait()
+        end
+        if hrp then
+            hrp.Velocity = Vector3.new(0, hrp.Velocity.Y, 0)
+        end
+    end)
+    repeat task.wait() until reached or not isActive
+    return reached
+end
+
+local function FindDeliveryPos()
+    local plots = workspace:FindFirstChild("Plots")
+    if not plots then return nil,nil end
+    for _, plot in pairs(plots:GetChildren()) do
+        local sign = plot:FindFirstChild("PlotSign")
+        if sign then
+            local yourBase = sign:FindFirstChild("YourBase")
+            if yourBase and yourBase.Enabled then
+                local hitbox = plot:FindFirstChild("DeliveryHitbox")
+                if hitbox and hitbox:IsA("BasePart") then
+                    local cf = hitbox.CFrame
+                    local size = hitbox.Size / 2
+                    local offset = -cf.LookVector * (size.Z + 10)
+                    return cf.Position + offset, cf.LookVector
+                end
+            end
+        end
+    end
+    return nil,nil
+end
+
+function activate()
+    if checkFloor3() then return end
+    isActive = true
+    local currentFloor, currentFloorName = getCurrentFloor()
+    local item = character:FindFirstChild(itemName) or player.Backpack:FindFirstChild(itemName)
+    if not item then isActive = false return end
+    humanoid:EquipTool(item)
+    useRemoteOnce()
+    enableSpeedBoost()
+    local closestLocation = findClosestLocation(currentFloor)
+    if closestLocation then
+        local success = autoWalkTo(closestLocation, 700)
+        if not success or not isActive then disableSpeedBoost() isActive = false return end
+        if currentFloorName == "floor2" and floor2Secondary[closestLocation] then
+            local secondarySuccess = autoWalkTo(floor2Secondary[closestLocation], 600)
+            if not secondarySuccess or not isActive then disableSpeedBoost() isActive = false return end
+        end
+    else
+        disableSpeedBoost()
+        isActive = false
+        return
+    end
+    local plotPos, lookVector = FindDeliveryPos()
+    if plotPos and lookVector then
+        autoWalkTo(plotPos, 900)
+        disableSpeedBoost()
+    else
+        disableSpeedBoost()
+    end
+    isActive = false
+end
+
+player.CharacterAdded:Connect(function(newCharacter)
+    character = newCharacter
+    humanoid = character:WaitForChild("Humanoid")
+    hrp = character:WaitForChild("HumanoidRootPart")
+    if isSpeedActive then
+        enableSpeedBoost()
+    end
+end)
+
+local running = false
+local waitingForInteraction = false
+
+local function StopAllModes()
+    stopAll()
+    running = false
+    waitingForInteraction = false
+    textButton.Text = "开始"
+    subtitleLabel.Text = "已停止"
+end
+
+local function StartRoutine()
+    if running then return end
+    running = true
+    subtitleLabel.Text = "执行中..."
+    activate()
+    running = false
+    StopAllModes()
+end
+
+local function StartWaiting()
+    if running or waitingForInteraction then return end
+    waitingForInteraction = true
+    textButton.Text = "停止"
+    subtitleLabel.Text = "等待..."
+end
+
+textButton.MouseButton1Click:Connect(function()
+    if not waitingForInteraction and not running then
+        StartWaiting()
+    else
+        StopAllModes()
+    end
+end)
+
+ProximityPromptService.PromptTriggered:Connect(function(prompt, plr)
+    if plr ~= player then return end
+    if not waitingForInteraction then return end
+    waitingForInteraction = false
+    subtitleLabel.Text = "等待1.4秒..."
+    task.delay(1.4, function()
+        if not running and not waitingForInteraction then
+            StartRoutine()
+        end
+    end)
+end)
+game:GetService("StarterGui"):SetCore("SendNotification",{
+	Title = "Rb脚本中心付费版：", 
+	Text = "成功", 
+	Icon = "rbxassetid://119970903874014" 
+})()
+elseif game.GameId == 2440500124 then  --- Doors Lobby
+game:GetService("StarterGui"):SetCore("SendNotification",{
+	Title = "Rb脚本中心付费版：", -- Required
+	Text = "正在加载...Doors...", -- Required
+	Icon = "rbxassetid://119970903874014" -- Optional
+})
+local WindUI = loadstring(game:HttpGet("https://pastebin.com/raw/qYYUTE4g"))()
+
+local EntityModules = game:GetService("ReplicatedStorage").ModulesClient.EntityModules
+local gameData = game.ReplicatedStorage:WaitForChild("GameData")
+local floor = gameData:WaitForChild("Floor")
+local isMines = floor.Value == "Mines"
+local isHotel = floor.Value == "Hotel"
+local isBackdoor = floor.Value == "Backdoor"
+local isGarden = floor.Value == "Garden"
+
+function Distance(pos)
+	if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+		return (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - pos).Magnitude
+	end
+end
+
+_G.GetOldBright = {
+	Brightness = game.Lighting.Brightness,
+	ClockTime = game.Lighting.ClockTime,
+	FogEnd = game.Lighting.FogEnd,
+	GlobalShadows = game.Lighting.GlobalShadows,
+	OutdoorAmbient = game.Lighting.OutdoorAmbient
+}
+
+WindUI:Localization({
+    Enabled = true,
+    Prefix = "loc:",
+    DefaultLanguage = "ru",
+    Translations = {
+        ["ru"] = {
+            ["WINDUI_EXAMPLE"] = "WindUI Пример",
+            ["WELCOME"] = "Добро пожаловать в WindUI!",
+            ["LIB_DESC"] = "Библиотека для создания красивых интерфейсов",
+            ["SETTINGS"] = "Настройки",
+            ["APPEARANCE"] = "Внешний вид",
+            ["FEATURES"] = "Функционал",
+            ["UTILITIES"] = "Инструменты",
+            ["UI_ELEMENTS"] = "UI Элементы",
+            ["CONFIGURATION"] = "Конфигурация",
+            ["SAVE_CONFIG"] = "Сохранить конфигурацию",
+            ["LOAD_CONFIG"] = "Загрузить конфигурацию",
+            ["THEME_SELECT"] = "Выберите тему",
+            ["TRANSPARENCY"] = "Прозрачность окна"
+        },
+        ["en"] = {
+            ["WINDUI_EXAMPLE"] = "WindUI Example",
+            ["WELCOME"] = "Welcome to WindUI!",
+            ["LIB_DESC"] = "Beautiful UI library for Roblox",
+            ["SETTINGS"] = "Settings",
+            ["APPEARANCE"] = "Appearance",
+            ["FEATURES"] = "Features",
+            ["UTILITIES"] = "Utilities",
+            ["UI_ELEMENTS"] = "UI Elements",
+            ["CONFIGURATION"] = "Configuration",
+            ["SAVE_CONFIG"] = "Save Configuration",
+            ["LOAD_CONFIG"] = "Load Configuration",
+            ["THEME_SELECT"] = "Select Theme",
+            ["TRANSPARENCY"] = "Window Transparency"
+        }
+    }
+})
+
+WindUI.TransparencyValue = 0.2
+WindUI:SetTheme("Dark")
+
+local function gradient(text, startColor, endColor)
+    local result = ""
+    for i = 1, #text do
+        local t = (i - 1) / (#text - 1)
+        local r = math.floor((startColor.R + (endColor.R - startColor.R) * t) * 255)
+        local g = math.floor((startColor.G + (endColor.G - startColor.G) * t) * 255)
+        local b = math.floor((startColor.B + (endColor.B - startColor.B) * t) * 255)
+        result = result .. string.format('<font color="rgb(%d,%d,%d)">%s</font>', r, g, b, text:sub(i, i))
+    end
+    return result
+end
+
+local Confirmed = false
+
+WindUI:Popup({
+    Title = gradient("RbScript Hub", Color3.fromHex("#6A11CB"), Color3.fromHex("#2575FC")),
+    Icon = "sparkles",
+    IconThemed = true,
+    Content = "欢迎使用付费版！",
+    Buttons = {
+        {
+            Title = "取消",
+            --Icon = "",
+            Callback = function() end,
+            Variant = "Secondary", -- Primary, Secondary, Tertiary
+        },
+        {
+            Title = "确认",
+            Icon = "arrow-right",
+            Callback = function() Confirmed = true end,
+            Variant = "Primary", -- Primary, Secondary, Tertiary
+        }
+    }
+})
+
+repeat wait() until Confirmed
+
+local UserGui = Instance.new("ScreenGui", game.CoreGui)
+local UserLabel = Instance.new("TextLabel", UserGui)
+local UIGradient = Instance.new("UIGradient")
+
+UserGui.Name = "UserGui"
+UserGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+UserGui.Enabled = true
+UserLabel.Name = "UserLabel"
+UserLabel.BackgroundColor3 = Color3.new(1, 1, 1)
+UserLabel.BackgroundTransparency = 1
+UserLabel.BorderColor3 = Color3.new(0, 0, 0)
+UserLabel.Position = UDim2.new(0.80, 0.80, 0.00090, 0)
+UserLabel.Size = UDim2.new(0, 135, 0, 50)
+UserLabel.Font = Enum.Font.GothamSemibold
+UserLabel.Text = "尊敬的："..game.Players.LocalPlayer.Character.Name.."付费版用户，欢迎使用Rb脚本中心！"
+UserLabel.TextColor3 = Color3.new(1, 1, 1)
+UserLabel.TextScaled = true
+UserLabel.TextSize = 14
+UserLabel.TextWrapped = true
+UserLabel.Visible = true
+
+UIGradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+    ColorSequenceKeypoint.new(0.10, Color3.fromRGB(255, 127, 0)),
+    ColorSequenceKeypoint.new(0.20, Color3.fromRGB(255, 255, 0)),
+    ColorSequenceKeypoint.new(0.30, Color3.fromRGB(0, 255, 0)),
+    ColorSequenceKeypoint.new(0.40, Color3.fromRGB(0, 255, 255)),
+    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 0, 255)),
+    ColorSequenceKeypoint.new(0.60, Color3.fromRGB(139, 0, 255)),
+    ColorSequenceKeypoint.new(0.70, Color3.fromRGB(255, 0, 0)),
+    ColorSequenceKeypoint.new(0.80, Color3.fromRGB(255, 127, 0)),
+    ColorSequenceKeypoint.new(0.90, Color3.fromRGB(255, 255, 0)),
+    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(0, 255, 0))
+}
+UIGradient.Rotation = 10
+UIGradient.Parent = UserLabel
+
+local TweenService = game:GetService("TweenService")
+local tweeninfo = TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1)
+local tween = TweenService:Create(UIGradient, tweeninfo, {Rotation = 360})
+tween:Play()
+
+local Window = WindUI:CreateWindow({
+    Title = ((isHotel and "Rb脚本中心 | 酒店") or (isMines and "Rb脚本中心 | 矿井") or (isBackdoor and "Rb脚本中心 | 后门")),
+    Icon = "rbxassetid://105933835532108",
+    Author = "付费版 Yungengxin",
+    Folder = "脚本中心",
+    Size = UDim2.fromOffset(480, 360),
+    Theme = "Dark",
+    Background = WindUI:Gradient({
+        ["0"] = { Color = Color3.fromHex("#0f0c29"), Transparency = 1 },
+        ["100"] = { Color = Color3.fromHex("#302b63"), Transparency = 0.9 },
+    }, {
+        Rotation = 45,
+    }),
+    Background = "rbxassetid://133155269071576",
+    User = {
+        Enabled = true,
+        Anonymous = false,
+        Callback = function()
+        
+            WindUI:Notify({
+                Title = "您的用户ID：",
+                Content = (game:GetService("Players").LocalPlayer.UserId),
+                Duration = 3
+            })
+        end
+    },
+    SideBarWidth = 220,
+    HideSearchBar = false,
+    ScrollBarEnabled = true
+})
+
+Window:Tag({
+    Title = "v1.0.0",
+    Color = Color3.fromHex("#30ff6a")
+})
+
+Window:CreateTopbarButton("theme-switcher", "moon", function()
+    WindUI:SetTheme(WindUI:GetCurrentTheme() == "Dark" and "Light" or "Dark")
+    WindUI:Notify({
+        Title = "Theme Changed",
+        Content = "Current theme: "..WindUI:GetCurrentTheme(),
+        Duration = 2
+    })
+end, 990)
+
+local Tabs = {
+    Main = Window:Section({ Title = "通用", Opened = true }),
+    gn = Window:Section({ Title = "功能", Opened = true }),
+    Settings = Window:Section({ Title = "UI设置", Opened = true }),
+    Utilities = Window:Section({ Title = "保存配置", Opened = true })
+}
+
+local TabHandles = {
+    xx = Tabs.Main:Tab({ Title = "游戏信息", Icon = "layout-grid" }),
+    Elements = Tabs.Main:Tab({ Title = "玩家功能", Icon = "layout-grid" }),
+    gn = Tabs.gn:Tab({ Title = "互动功能", Icon = "layout-grid" }),
+    ESPgn = Tabs.gn:Tab({ Title = "视觉功能", Icon = "layout-grid" }),
+    pbgn = Tabs.gn:Tab({ Title = "屏蔽实体", Icon = "layout-grid" }),
+    tzgn = Tabs.gn:Tab({ Title = "通知功能", Icon = "layout-grid" }),
+    fzgn = Tabs.gn:Tab({ Title = "辅助功能", Icon = "layout-grid" }),
+    Appearance = Tabs.Settings:Tab({ Title = "UI外观", Icon = "brush" }),
+    Config = Tabs.Utilities:Tab({ Title = "调整配置", Icon = "settings" })
+}
+
+TabHandles.xx:Paragraph({
+    Title = "您的游戏名称：",
+    Desc = ""..game:GetService("Players").LocalPlayer.DisplayName.."",
+    Buttons = {
+        {
+            Title = "复制您的名称",
+            Icon = "copy",
+            Variant = "Primary",
+            Callback = function() 
+            
+            setclipboard(game:GetService("Players").LocalPlayer.DisplayName)
+
+local Sound = Instance.new("Sound",game:GetService("SoundService"))
+            Sound.SoundId = "rbxassetid://2865227271"
+            Sound:Play()
+		WindUI:Notify({
+            Title = "Rb脚本中心---提示：",
+            Icon = "copy",
+            Content = "已成功复制！",
+            Icon = "bell",
+            IconThemed = true, -- automatic color icon to theme 
+            Duration = 5,
+        })
+
+            end,
+            Icon = "bird",
+        },
+    }
+})
+
+TabHandles.xx:Paragraph({
+    Title = "您的游戏用户名：",
+    Desc = ""..game:GetService("Players").LocalPlayer.Name.."",
+    Buttons = {
+        {
+            Title = "复制您的用户名",
+            Icon = "copy",
+            Variant = "Primary",
+            Callback = function() 
+            
+            setclipboard(game:GetService("Players").LocalPlayer.Name)
+
+local Sound = Instance.new("Sound",game:GetService("SoundService"))
+            Sound.SoundId = "rbxassetid://2865227271"
+            Sound:Play()
+		WindUI:Notify({
+            Title = "Rb脚本中心---提示：",
+            Content = "已成功复制！",
+            Icon = "bell",
+            IconThemed = true, -- automatic color icon to theme 
+            Duration = 5,
+        })
+
+            end,
+            Icon = "bird",
+        },
+    }
+})
+
+TabHandles.xx:Paragraph({
+    Title = "您的用户名ID：",
+    Desc = ""..game:GetService("Players").LocalPlayer.UserId.."",
+    Buttons = {
+        {
+            Title = "复制您的用户名ID",
+            Icon = "copy",
+            Variant = "Primary",
+            Callback = function() 
+            
+            setclipboard(game:GetService("Players").LocalPlayer.UserId)
+
+local Sound = Instance.new("Sound",game:GetService("SoundService"))
+            Sound.SoundId = "rbxassetid://2865227271"
+            Sound:Play()
+		WindUI:Notify({
+            Title = "Rb脚本中心---提示：",
+            Content = "已成功复制！",
+            Icon = "bell",
+            IconThemed = true, -- automatic color icon to theme 
+            Duration = 5,
+        })
+
+            end,
+            Icon = "bird",
+        },
+    }
+})
+
+TabHandles.xx:Paragraph({
+    Title = "您的账号注册时间（天）：",
+    Desc = ""..game:GetService("Players").LocalPlayer.AccountAge.."",
+    Buttons = {
+        {
+            Title = "复制您的注册时间",
+            Icon = "copy",
+            Variant = "Primary",
+            Callback = function() 
+            
+            setclipboard(game:GetService("Players").LocalPlayer.AccountAge)
+
+local Sound = Instance.new("Sound",game:GetService("SoundService"))
+            Sound.SoundId = "rbxassetid://2865227271"
+            Sound:Play()
+		WindUI:Notify({
+            Title = "Rb脚本中心---提示：",
+            Content = "已成功复制！",
+            Icon = "bell",
+            IconThemed = true, -- automatic color icon to theme 
+            Duration = 5,
+        })
+
+            end,
+            Icon = "bird",
+        },
+    }
+})
+
+TabHandles.xx:Paragraph({
+    Title = "您所在的服务器名称：",
+    Desc = ""..game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId).Name.."",
+    Buttons = {
+        {
+            Title = "复制您所在的服务器名称",
+            Icon = "copy",
+            Variant = "Primary",
+            Callback = function() 
+            
+            setclipboard(game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId).Name)
+
+local Sound = Instance.new("Sound",game:GetService("SoundService"))
+            Sound.SoundId = "rbxassetid://2865227271"
+            Sound:Play()
+		WindUI:Notify({
+            Title = "Rb脚本中心---提示：",
+            Content = "已成功复制！",
+            Icon = "bell",
+            IconThemed = true, -- automatic color icon to theme 
+            Duration = 5,
+        })
+
+            end,
+            Icon = "bird",
+        },
+    }
+})
+
+TabHandles.xx:Paragraph({
+    Title = "您所在的服务器ID：",
+    Desc = ""..game.PlaceId.."",
+    Buttons = {
+        {
+            Title = "复制您所在的服务器ID",
+            Icon = "copy",
+            Variant = "Primary",
+            Callback = function() 
+            
+            setclipboard("无法复制")
+
+local Sound = Instance.new("Sound",game:GetService("SoundService"))
+            Sound.SoundId = "rbxassetid://2865227271"
+            Sound:Play()
+		WindUI:Notify({
+            Title = "Rb脚本中心---提示：",
+            Content = "已成功复制！",
+            Icon = "bell",
+            IconThemed = true, -- automatic color icon to theme 
+            Duration = 5,
+        })
+
+            end,
+            Icon = "bird",
+        },
+    }
+})
+
+
+
+TabHandles.xx:Paragraph({
+    Title = "您的注入器：",
+    Desc = ""..identifyexecutor().."",
+    Image = "rbxassetid://129287693322764",
+    ImageSize = 42, -- default 30
+    Thumbnail = "rbxassetid://94512740386917",
+    ThumbnailSize = 120, -- Thumbnail height
+    Buttons = {
+        {
+            Title = "测试您注入器的UNC",
+            Variant = "Primary",
+            Callback = function() 
+            Window:Dialog({
+            Title = "Rb脚本中心",
+            Content = "温馨提示：请勿点击多次，\n否则会造成游戏卡顿!",
+            Icon = "bell",
+            Buttons = {
+                {
+                    Title = "确定",
+                    Variant = "Primary",
+                    Callback = function() 
+                        print("ok")
+                    end,
+                }
+            }
+        })
+            loadstring(game:HttpGet"https://raw.githubusercontent.com/Yungengxin/roblox/refs/heads/main/unc")()
+
+local Sound = Instance.new("Sound",game:GetService("SoundService"))
+            Sound.SoundId = "rbxassetid://2865227271"
+            Sound:Play()
+		WindUI:Notify({
+            Title = "Rb脚本中心---提示：",
+            Content = "已成功执行，请在控制台查看UNC！",
+            Icon = "bell",
+            IconThemed = true, -- automatic color icon to theme 
+            Duration = 5,
+        })
+
+            end,
+            Icon = "bird",
+        },
+    }
+})
+
+TabHandles.xx:Code({
+    Title = "Rb脚本中心交流群（主群）",
+    Code = [[https://qm.qq.com/q/csDfI4BZNm]],
+})
+
+TabHandles.xx:Code({
+    Title = "Rb脚本中心交流群（Discord群）",
+    Code = [[https://discord.gg/qZmW3PYd9T]],
+})
+
+
+
+local intensitySlider = TabHandles.Elements:Slider({
+    Title = "玩家速度",
+    Desc = "speedwalk",
+    Value = { Min = 0, Max = 1000, Default = 16 },
+    Callback = function(Value)
+        _G.WalkSpeedTp = Value
+    end
+})
+
+local featureToggle = TabHandles.Elements:Toggle({
+    Title = "开启速度",
+    Value = false,
+    Callback = function(Value) 
+        _G.SpeedWalk = Value
+while _G.SpeedWalk do
+if game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") then
+game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = _G.WalkSpeedTp
+end
+task.wait()
+end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启速度" or "已关闭速度",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+
+local intensitySlider = TabHandles.Elements:Slider({
+    Title = "玩家速度V2",
+    Desc = "tpwalk",
+    Value = { Min = 0, Max = 10, Default = 0 },
+    Callback = function(value)
+        local tpWalk = {}
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+
+local teleportDistance = value -- 每次传送的距离
+local isTeleporting = true -- 是否正在传送
+
+-- 禁用所有与移动相关的状态
+local function DisableDefaultMovement()
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Flying, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Freefall, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.GettingUp, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Landed, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Physics, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.PlatformStanding, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Running, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.RunningNoPhysics, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics, false)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+end
+
+-- 启用所有与移动相关的状态
+local function EnableDefaultMovement()
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Flying, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Freefall, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.GettingUp, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Landed, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Physics, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.PlatformStanding, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Running, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.RunningNoPhysics, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics, true)
+    humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
+end
+
+-- 自定义传送函数
+local function Teleport()
+    if not isTeleporting or not rootPart or not humanoid then
+        return
+    end
+
+    -- 获取移动方向
+    local moveDirection = humanoid.MoveDirection
+    if moveDirection.Magnitude == 0 then
+        return -- 如果没有移动方向，则停止传                ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("TemporaryReachedBindable"):FireServer({GameQTE = true})
+            end)
+            task.wait(0.1)
+        end
+    end
+})
+
+-- Hide & Seek ESP Tab
+TabHandles.HideSeekESP:Toggle({
+    Title = "出口透视",
+    Desc = "显示出口大门",
+    Value = false,
+    Callback = function(value)
+        _G.DoorExit = value
+        if value then
+            task.spawn(function()
+                while _G.DoorExit do
+            pcall(function()
+                if Workspace:FindFirstChild("HideAndSeekMap") then
+                    for i, v in pairs(Workspace:FindFirstChild("HideAndSeekMap"):GetChildren()) do
+                        if v.Name == "NEWFIXEDDOORS" then
+                            for k, m in pairs(v:GetChildren()) do
+                                if m.Name:find("Floor") and m:FindFirstChild("EXITDOORS") then
+                                    for _, a in pairs(m:FindFirstChild("EXITDOORS"):GetChildren()) do
+                                        if a:IsA("Model") and a:FindFirstChild("DoorRoot") then
+                                            -- Clean existing ESP
+                                            for _, z in pairs(a.DoorRoot:GetChildren()) do
+                                                if z.Name:find("Esp_") then
+                                                    z:Destroy()
+                                                end
+                                            end
+
+                                            -- Add highlight if enabled
+                                            if _G.EspHighlight and not a.DoorRoot:FindFirstChild("Esp_Highlight") then
+                                                local Highlight = Instance.new("Highlight")
+                                                Highlight.Name = "Esp_Highlight"
+                                                Highlight.FillColor = Color3.fromRGB(0, 255, 0)
+                                                Highlight.OutlineColor = Color3.fromRGB(0, 255, 0)
+                                                Highlight.FillTransparency = 0.5
+                                                Highlight.OutlineTransparency = 0
+                                                Highlight.Adornee = a
+                                                Highlight.Parent = a.DoorRoot
+                                            end
+
+                                            -- Add GUI ESP if enabled
+                                            if _G.EspGui and not a.DoorRoot:FindFirstChild("Esp_Gui") then
+                                                local BillboardGui = Instance.new("BillboardGui")
+                                                BillboardGui.Name = "Esp_Gui"
+                                                BillboardGui.Size = UDim2.new(0, 200, 0, 50)
+                                                BillboardGui.StudsOffset = Vector3.new(0, 3, 0)
+                                                BillboardGui.AlwaysOnTop = true
+                                                BillboardGui.Parent = a.DoorRoot
+
+                                                local TextLabel = Instance.new("TextLabel")
+                                                TextLabel.Size = UDim2.new(1, 0, 1, 0)
+                                                TextLabel.BackgroundTransparency = 1
+                                                TextLabel.Text = "出口大门"
+                                                TextLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+                                                TextLabel.TextScaled = true
+                                                TextLabel.Font = Enum.Font.SourceSansBold
+                                                TextLabel.Parent = BillboardGui
+
+                                                local UIStroke = Instance.new("UIStroke")
+                                                UIStroke.Color = Color3.new(0, 0, 0)
+                                                UIStroke.Thickness = 1.5
+                                                UIStroke.Parent = TextLabel
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end)
+            task.wait(1)
+        end
+            end)
+        else
+            -- Clean up all door ESP when disabled
+            if Workspace:FindFirstChild("HideAndSeekMap") then
+                for i, v in pairs(Workspace:FindFirstChild("HideAndSeekMap"):GetChildren()) do
+                    if v.Name == "NEWFIXEDDOORS" then
+                        for k, m in pairs(v:GetChildren()) do
+                            if m.Name:find("Floor") and m:FindFirstChild("EXITDOORS") then
+                                for _, a in pairs(m:FindFirstChild("EXITDOORS"):GetChildren()) do
+                                    if a:IsA("Model") and a:FindFirstChild("DoorRoot") then
+                                        for _, z in pairs(a.DoorRoot:GetChildren()) do
+                                            if z.Name:find("Esp_") then
+                                                z:Destroy()
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+})
+
+TabHandles.HideSeekESP:Toggle({
+    Title = "钥匙透视",
+    Desc = "显示掉落钥匙",
+    Value = false,
+    Callback = function(value)
+        _G.DoorKey = value
+        if value then
+            task.spawn(function()
+                while _G.DoorKey do
+                    pcall(function()
+                        for _, a in pairs(Workspace.Effects:GetChildren()) do
+                            if a.Name:find("DroppedKey") and a:FindFirstChild("Handle") then
+                                -- Clean existing ESP
+                                for _, z in pairs(a.Handle:GetChildren()) do
+                                    if z.Name:find("Esp_") then
+                                        z:Destroy()
+                                    end
+                                end
+
+                                if _G.EspHighlight and not a.Handle:FindFirstChild("Esp_Highlight") then
+                                    local Highlight = Instance.new("Highlight")
+                                    Highlight.Name = "Esp_Highlight"
+                                    Highlight.FillColor = Color3.fromRGB(255, 255, 0)
+                                    Highlight.OutlineColor = Color3.fromRGB(255, 255, 0)
+                                    Highlight.FillTransparency = 0.3
+                                    Highlight.OutlineTransparency = 0
+                                    Highlight.Adornee = a
+                                    Highlight.Parent = a.Handle
+                                end
+
+                                if _G.EspGui and not a.Handle:FindFirstChild("Esp_Gui") then
+                                    local BillboardGui = Instance.new("BillboardGui")
+                                    BillboardGui.Name = "Esp_Gui"
+                                    BillboardGui.Size = UDim2.new(0, 150, 0, 40)
+                                    BillboardGui.StudsOffset = Vector3.new(0, 3, 0)
+                                    BillboardGui.AlwaysOnTop = true
+                                    BillboardGui.Parent = a.Handle
+
+                                    local TextLabel = Instance.new("TextLabel")
+                                    TextLabel.Size = UDim2.new(1, 0, 1, 0)
+                                    TextLabel.BackgroundTransparency = 1
+                                    TextLabel.Text = "钥匙"
+                                    TextLabel.TextColor3 = Color3.fromRGB(255, 255, 0)
+                                    TextLabel.TextScaled = true
+                                    TextLabel.Font = Enum.Font.SourceSansBold
+                                    TextLabel.Parent = BillboardGui
+
+                                    local UIStroke = Instance.new("UIStroke")
+                                    UIStroke.Color = Color3.new(0, 0, 0)
+                                    UIStroke.Thickness = 1.5
+                                    UIStroke.Parent = TextLabel
+                                end
+                            end
+                        end
+                    end)
+                    task.wait(1)
+                end
+            end)
+        else
+            -- Clean up all key ESP when disabled
+            for _, a in pairs(Workspace.Effects:GetChildren()) do
+                if a.Name:find("DroppedKey") and a:FindFirstChild("Handle") then
+                    for _, z in pairs(a.Handle:GetChildren()) do
+                        if z.Name:find("Esp_") then
+                            z:Destroy()
+                        end
+                    end
+                end
+            end
+        end
+    end
+})
+
+TabHandles.HideSeekESP:Toggle({
+    Title = "躲藏玩家透视",
+    Desc = "显示躲藏的玩家",
+    Value = false,
+    Callback = function(value)
+        _G.HidePlayer = value
+        if value then
+            task.spawn(function()
+                while _G.HidePlayer do
+                    pcall(function()
+                        for i, v in pairs(game.Players:GetChildren()) do
+                            if v ~= Player and v.Character and v.Character:FindFirstChild("Head") and v.Character:FindFirstChild("HumanoidRootPart") and v.Character:FindFirstChild("Humanoid") then
+                                if v:GetAttribute("IsHider") then
+                                    -- Clean existing ESP first
+                                    for _, z in pairs(v.Character.Head:GetChildren()) do
+                                        if z.Name:find("Esp_") then
+                                            z:Destroy()
+                                        end
+                                    end
+
+                                    if _G.EspHighlight and not v.Character.Head:FindFirstChild("Esp_Highlight") then
+                                        local Highlight = Instance.new("Highlight")
+                                        Highlight.Name = "Esp_Highlight"
+                                        Highlight.FillColor = Color3.fromRGB(255, 0, 0)
+                                        Highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+                                        Highlight.FillTransparency = 0.5
+                                        Highlight.OutlineTransparency = 0
+                                        Highlight.Adornee = v.Character
+                                        Highlight.Parent = v.Character.Head
+                                    end
+
+                                    if _G.EspGui and not v.Character.Head:FindFirstChild("Esp_Gui") then
+                                        local BillboardGui = Instance.new("BillboardGui")
+                                        BillboardGui.Name = "Esp_Gui"
+                                        BillboardGui.Size = UDim2.new(0, 200, 0, 50)
+                                        BillboardGui.StudsOffset = Vector3.new(0, 3, 0)
+                                        BillboardGui.AlwaysOnTop = true
+                                        BillboardGui.Parent = v.Character.Head
+
+                                        local TextLabel = Instance.new("TextLabel")
+                                        TextLabel.Size = UDim2.new(1, 0, 1, 0)
+                                        TextLabel.BackgroundTransparency = 1
+                                        TextLabel.Text = v.Name .. " (躲藏中)"
+                                        TextLabel.TextColor3 = Color3.fromRGB(255, 0, 0)
+                                        TextLabel.TextScaled = true
+                                        TextLabel.Font = Enum.Font.SourceSansBold
+                                        TextLabel.Parent = BillboardGui
+
+                                        local UIStroke = Instance.new("UIStroke")
+                                        UIStroke.Color = Color3.new(0, 0, 0)
+                                        UIStroke.Thickness = 1.5
+                                        UIStroke.Parent = TextLabel
+                                    end
+                                end
+                            end
+                        end
+                    end)
+                    task.wait(1)
+                end
+            end)
+        else
+            -- Clean up all player ESP when disabled
+            for i, v in pairs(game.Players:GetChildren()) do
+                if v ~= Player and v.Character and v.Character:FindFirstChild("Head") then
+                    for _, z in pairs(v.Character.Head:GetChildren()) do
+                        if z.Name:find("Esp_") then
+                            z:Destroy()
+                        end
+                    end
+                end
+            end
+        end
+    end
+})
+
+-- Hide & Seek Teleport Tab
+TabHandles.HideSeekTeleport:Button({
+    Title = "一键收集全部钥匙",
+    Desc = "自动收集钥匙",
+    Icon = "key",
+    Callback = function()
+        if Player:GetAttribute("IsHider") and Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
+            local OldCFrame = Player.Character.HumanoidRootPart.CFrame
+            for _, a in pairs(Workspace.Effects:GetChildren()) do
+                if a.Name:find("DroppedKey") and a:FindFirstChild("Handle") then
+                    Player.Character.HumanoidRootPart.CFrame = a.Handle.CFrame
+                    wait(0.5)
+                end
+            end
+            Player.Character.HumanoidRootPart.CFrame = OldCFrame
+            WindUI:Notify({
+                Title = "收集完成",
+                Content = "已收集全部钥匙",
+                Icon = "check",
+                Duration = 3
+            })
+        end
+    end
+})
+
+TabHandles.HideSeekTeleport:Button({
+    Title = "传送到躲藏玩家",
+    Desc = "传送到躲藏玩家身边",
+    Icon = "eye",
+    Callback = function()
+        for i, v in pairs(game.Players:GetChildren()) do
+            if v ~= Player and v.Character and v.Character:FindFirstChild("Head") and v.Character:FindFirstChild("HumanoidRootPart") and v.Character:FindFirstChild("Humanoid") then
+                if v:GetAttribute("IsHider") and v.Character.Humanoid.Health > 0 then
+                    Player.Character.HumanoidRootPart.CFrame = v.Character.HumanoidRootPart.CFrame
+                    WindUI:Notify({
+                        Title = "传送成功",
+                        Content = "已传送到 " .. v.Name,
+                        Icon = "move",
+                        Duration = 2
+                    })
+                    break
+                end
+            end
+        end
+    end
+})
+
+-- Player Movement Tab
+TabHandles.Movement:Slider({
+    Title = "移动速度",
+    Desc = "自定义你的移速",
+    Value = { Min = 16, Max = 1000, Default = 50 },
+    Callback = function(val)
+        _G.Speed = val
+        if _G.AutoSpeed and Player.Character:FindFirstChild("Humanoid") then
+            Player.Character.Humanoid.WalkSpeed = val
+        end
+    end
+})
+
+TabHandles.Movement:Toggle({
+    Title = "开启移速",
+    Desc = "变成闪电侠",
+    Value = false,
+    Callback = function(value)
+        _G.AutoSpeed = value
+        if value and Player.Character:FindFirstChild("Humanoid") then
+            Player.Character.Humanoid.WalkSpeed = _G.Speed or 50
+        elseif Player.Character:FindFirstChild("Humanoid") then
+            Player.Character.Humanoid.WalkSpeed = 16
+        end
+    end
+})
+
+TabHandles.Movement:Toggle({
+    Title = "无限跳",
+    Desc = "踏空",
+    Value = false,
+    Callback = function(value)
+        _G.InfiniteJump = value
+    end
+})
+
+-- Float Feature
+TabHandles.Movement:Toggle({
+    Title = "锁定高度",
+    Desc = "锁定你所在位置高度",
+    Value = false,
+    Callback = function(value)
+        _G.Float = value
+        if value then
+            FloatConnection = RunService.Heartbeat:Connect(function()
+                if Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
+                    local rootPart = Player.Character.HumanoidRootPart
+                    local bodyVelocity = rootPart:FindFirstChild("FloatVelocity")
+
+                    if not bodyVelocity then
+                        bodyVelocity = Instance.new("BodyVelocity")
+                        bodyVelocity.Name = "FloatVelocity"
+                        bodyVelocity.MaxForce = Vector3.new(0, math.huge, 0)
+                        bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+                        bodyVelocity.Parent = rootPart
+                    end
+                end
+            end)
+            WindUI:Notify({
+                Title = "锁定高度已开启",
+                Content = "已开启",
+                Icon = "move",
+                Duration = 2
+            })
+        else
+            if FloatConnection then
+                FloatConnection:Disconnect()
+                FloatConnection = nil
+            end
+            if Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
+                local bodyVelocity = Player.Character.HumanoidRootPart:FindFirstChild("FloatVelocity")
+                if bodyVelocity then
+                    bodyVelocity:Destroy()
+                end
+            end
+            WindUI:Notify({
+                Title = "锁定高度已关闭",
+                Content = "已关闭",
+                Icon = "move",
+                Duration = 2
+            })
+        end
+    end
+})
+
+-- NoClip Feature
+TabHandles.Movement:Toggle({
+    Title = "穿墙",
+    Desc = "穿墙",
+    Value = false,
+    Callback = function(value)
+        _G.NoClip = value
+        if value then
+            NoClipConnection = RunService.Stepped:Connect(function()
+                if Player.Character then
+                    for _, part in pairs(Player.Character:GetDescendants()) do
+                        if part:IsA("BasePart") and part.CanCollide then
+                            part.CanCollide = false
+                        end
+                    end
+                end
+            end)
+            WindUI:Notify({
+                Title = "穿墙已开启",
+                Content = "可自由穿透",
+                Icon = "move",
+                Duration = 2
+            })
+        else
+            if NoClipConnection then
+                NoClipConnection:Disconnect()
+                NoClipConnection = nil
+            end
+            if Player.Character then
+                for _, part in pairs(Player.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = true
+                    end
+                end
+            end
+            WindUI:Notify({
+                Title = "穿墙已关闭",
+                Content = "穿墙已关闭",
+                Icon = "move",
+                Duration = 2
+            })
+        end
+    end
+})
+
+-- Player Utilities Tab
+TabHandles.Utilities:Toggle({
+    Title = "自动跳过对话",
+    Desc = "自动跳过所有剧情对话",
+    Value = false,
+    Callback = function(value)
+        _G.AutoSkip = value
+        if value then
+            task.spawn(function()
+                while _G.AutoSkip do
+                    pcall(function()
+                        ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("DialogueRemote"):FireServer("Skipped")
+                        ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("TemporaryReachedBindable"):FireServer()
+                    end)
+                    task.wait(0.8)
+                end
+            end)
+        end
+    end
+})
+
+TabHandles.Utilities:Toggle({
+    Title = "零交互延迟",
+    Desc = "去除所有交互按钮的按住时间",
+    Value = false,
+    Callback = function(value)
+        _G.NoCooldownProximity = value
+        if value then
+            for i, v in pairs(Workspace:GetDescendants()) do
+                if v.ClassName == "ProximityPrompt" then
+                    v.HoldDuration = 0
+                end
+            end
+            if CooldownProximity then
+                CooldownProximity:Disconnect()
+            end
+            CooldownProximity = Workspace.DescendantAdded:Connect(function(Cooldown)
+                if _G.NoCooldownProximity and Cooldown:IsA("ProximityPrompt") then
+                    Cooldown.HoldDuration = 0
+                end
+            end)
+        else
+            if CooldownProximity then
+                CooldownProximity:Disconnect()
+                CooldownProximity = nil
+            end
+        end
+    end
+})
+
+TabHandles.Utilities:Toggle({
+    Title = "性能优化",
+    Desc = "降低画质提升帧率",
+    Value = false,
+    Callback = function(value)
+        _G.AntiLag = value
+        if value then
+            local Terrain = Workspace:FindFirstChildOfClass("Terrain")
+            if Terrain then
+                Terrain.WaterWaveSize = 0
+                Terrain.WaterWaveSpeed = 0
+                Terrain.WaterReflectance = 0
+                Terrain.WaterTransparency = 1
+            end
+            game.Lighting.GlobalShadows = false
+            game.Lighting.FogEnd = 9e9
+            game.Lighting.FogStart = 9e9
+
+            task.spawn(function()
+                while _G.AntiLag do
+                    pcall(function()
+                        for i, v in pairs(Workspace:FindFirstChild("Effects"):GetChildren()) do
+                            PartLagDe(v)
+                        end
+                    end)
+                    task.wait(1)
+                end
+            end)
+        end
+    end
+})
+
+TabHandles.Utilities:Toggle({
+    Title = "防被甩飞",
+    Desc = "防止被出生甩飞",
+    Value = false,
+    Callback = function(value)
+        _G.AntiFling = value
+        while _G.AntiFling do
+            pcall(function()
+                if Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
+                    Player.Character.HumanoidRootPart.Anchored = true
+                    Player.Character.HumanoidRootPart.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+                    Player.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                    Player.Character.HumanoidRootPart.Anchored = false
+                end
+            end)
+            task.wait(0.1)
+        end
+    end
+})
+
+-- Other Games Tab
+TabHandles.OtherGames:Button({
+    Title = "一键完成跳绳",
+    Desc = "直接传送到跳绳终点",
+    Icon = "activity",
+    Callback = function()
+        pcall(function()
+            if Workspace:FindFirstChild("JumpRope") and Workspace.JumpRope:FindFirstChild("Important") then
+                local model = Workspace.JumpRope.Important:FindFirstChild("Model")
+                if model and model:FindFirstChild("LEGS") then
+                    local pos = model.LEGS.Position
+                    Player.Character.HumanoidRootPart.CFrame = CFrame.new(pos, pos + Vector3.new(0, 0, -1))
+                    WindUI:Notify({
+                        Title = "完成",
+                        Content = "已通关",
+                        Icon = "check",
+                        Duration = 3
+                    })
+                end
+            end
+        end)
+    end
+})
+
+TabHandles.OtherGames:Button({
+    Title = "玻璃桥透视",
+    Desc = "显示玻璃桥安全玻璃",
+    Icon = "eye",
+    Callback = function()
+        pcall(function()
+            if Workspace:FindFirstChild("GlassBridge") then
+                local GlassHolder = Workspace.GlassBridge:FindFirstChild("GlassHolder")
+                if GlassHolder then
+                    for i, v in pairs(GlassHolder:GetChildren()) do
+                        for k, j in pairs(v:GetChildren()) do
+                            if j:IsA("Model") and j.PrimaryPart then
+                                local isSafe = not j.PrimaryPart:GetAttribute("exploitingisevil")
+                                local Color = isSafe and Color3.fromRGB(28, 235, 87) or Color3.fromRGB(248, 87, 87)
+                                j.PrimaryPart.Color = Color
+                                j.PrimaryPart.Transparency = 0
+                                j.PrimaryPart.Material = Enum.Material.Neon
+                            end
+                        end
+                    end
+                    WindUI:Notify({
+                        Title = "玻璃桥透视",
+                        Content = "已开启",
+                        Icon = "eye",
+                        Duration = 3
+                    })
+                end
+            end
+        end)
+    end
+})
+
+TabHandles.OtherGames:Button({
+    Title = "一键通过玻璃桥",
+    Desc = "直接传送到玻璃桥终点",
+    Icon = "zap",
+    Callback = function()
+        pcall(function()
+            if Workspace:FindFirstChild("GlassBridge") and Workspace.GlassBridge:FindFirstChild("End") and Workspace.GlassBridge.End.PrimaryPart then
+                local pos = Workspace.GlassBridge.End.PrimaryPart.Position + Vector3.new(0, 8, 0)
+                Player.Character.HumanoidRootPart.CFrame = CFrame.new(pos, pos + Vector3.new(0, 0, -1))
+                WindUI:Notify({
+                    Title = "已通关",
+                    Content = "已传送到终点",
+                    Icon = "check",
+                    Duration = 3
+                })
+            end
+        end)
+    end
+})
+
+TabHandles.OtherGames:Toggle({
+    Title = "自动抱团",
+    Desc = "自动完成抱团小游戏",
+    Value = false,
+    Callback = function(value)
+        _G.AutoMingle = value
+        while _G.AutoMingle do
+            pcall(function()
+                for i, v in ipairs(Player.Character:GetChildren()) do
+                    if v.Name == "RemoteForQTE" then
+                        v:FireServer()
+                    end
+                end
+            end)
+            task.wait(0.1)
+        end
+    end
+})
+
+
+-- Final notification
+WindUI:Notify({
+    Title = "Rb脚本中心-付费版",
+    Content = "加载完成",
+    Icon = "zap",
+    Duration = 5
+})
+game:GetService("StarterGui"):SetCore("SendNotification",{
+	Title = "Rb脚本中心付费版：", 
+	Text = "成功", 
+	Icon = "rbxassetid://119970903874014" 
+})()
+  elseif game.GameId == 7436755782 then 
+game:GetService("StarterGui"):SetCore("SendNotification",{
+	Title = "Rb脚本中心付费版：", 
+	Text = "正在加载...种植花园...", 
+	Icon = "rbxassetid://119970903874014" 
+})
+local WindUI = loadstring(game:HttpGet("https://pastebin.com/raw/qYYUTE4g"))()
+
+local UserGui = Instance.new("ScreenGui", game.CoreGui)
+local UserLabel = Instance.new("TextLabel", UserGui)
+local UIGradient = Instance.new("UIGradient")
+
+UserGui.Name = "UserGui"
+UserGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+UserGui.Enabled = true
+UserLabel.Name = "UserLabel"
+UserLabel.BackgroundColor3 = Color3.new(1, 1, 1)
+UserLabel.BackgroundTransparency = 1
+UserLabel.BorderColor3 = Color3.new(0, 0, 0)
+UserLabel.Position = UDim2.new(0.80, 0.80, 0.00090, 0)
+UserLabel.Size = UDim2.new(0, 135, 0, 50)
+UserLabel.Font = Enum.Font.GothamSemibold
+UserLabel.Text = "尊敬的："..game.Players.LocalPlayer.Character.Name.."付费版用户，欢迎使用Rb脚本中心！"
+UserLabel.TextColor3 = Color3.new(1, 1, 1)
+UserLabel.TextScaled = true
+UserLabel.TextSize = 14
+UserLabel.TextWrapped = true
+UserLabel.Visible = true
+
+UIGradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+    ColorSequenceKeypoint.new(0.10, Color3.fromRGB(255, 127, 0)),
+    ColorSequenceKeypoint.new(0.20, Color3.fromRGB(255, 255, 0)),
+    ColorSequenceKeypoint.new(0.30, Color3.fromRGB(0, 255, 0)),
+    ColorSequenceKeypoint.new(0.40, Color3.fromRGB(0, 255, 255)),
+    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 0, 255)),
+    ColorSequenceKeypoint.new(0.60, Color3.fromRGB(139, 0, 255)),
+    ColorSequenceKeypoint.new(0.70, Color3.fromRGB(255, 0, 0)),
+    ColorSequenceKeypoint.new(0.80, Color3.fromRGB(255, 127, 0)),
+    ColorSequenceKeypoint.new(0.90, Color3.fromRGB(255, 255, 0)),
+    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(0, 255, 0))
+}
+UIGradient.Rotation = 10
+UIGradient.Parent = UserLabel
+
+local TweenService = game:GetService("TweenService")
+local tweeninfo = TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1)
+local tween = TweenService:Create(UIGradient, tweeninfo, {Rotation = 360})
+tween:Play()
+
+WindUI:Localization({
+    Enabled = true,
+    Prefix = "loc:",
+    DefaultLanguage = "ru",
+    Translations = {
+        ["ru"] = {
+            ["WINDUI_EXAMPLE"] = "WindUI Пример",
+            ["WELCOME"] = "Добро пожаловать в WindUI!",
+            ["LIB_DESC"] = "Библиотека для создания красивых интерфейсов",
+            ["SETTINGS"] = "Настройки",
+            ["APPEARANCE"] = "Внешний вид",
+            ["FEATURES"] = "Функционал",
+            ["UTILITIES"] = "Инструменты",
+            ["UI_ELEMENTS"] = "UI Элементы",
+            ["CONFIGURATION"] = "Конфигурация",
+            ["SAVE_CONFIG"] = "Сохранить конфигурацию",
+            ["LOAD_CONFIG"] = "Загрузить конфигурацию",
+            ["THEME_SELECT"] = "Выберите тему",
+            ["TRANSPARENCY"] = "Прозрачность окна"
+        },
+        ["en"] = {
+            ["WINDUI_EXAMPLE"] = "WindUI Example",
+            ["WELCOME"] = "Welcome to WindUI!",
+            ["LIB_DESC"] = "Beautiful UI library for Roblox",
+            ["SETTINGS"] = "Settings",
+            ["APPEARANCE"] = "Appearance",
+            ["FEATURES"] = "Features",
+            ["UTILITIES"] = "Utilities",
+            ["UI_ELEMENTS"] = "UI Elements",
+            ["CONFIGURATION"] = "Configuration",
+            ["SAVE_CONFIG"] = "Save Configuration",
+            ["LOAD_CONFIG"] = "Load Configuration",
+            ["THEME_SELECT"] = "Select Theme",
+            ["TRANSPARENCY"] = "Window Transparency"
+        }
+    }
+})WindUI.TransparencyValue = 0.2
+WindUI:SetTheme("Dark")
+
+local function gradient(text, startColor, endColor)
+    local result = ""
+    for i = 1, #text do
+        local t = (i - 1) / (#text - 1)
+        local r = math.floor((startColor.R + (endColor.R - startColor.R) * t) * 255)
+        local g = math.floor((startColor.G + (endColor.G - startColor.G) * t) * 255)
+        local b = math.floor((startColor.B + (endColor.B - startColor.B) * t) * 255)
+        result = result .. string.format('<font color="rgb(%d,%d,%d)">%s</font>', r, g, b, text:sub(i, i))
+    end
+    return result
+end
+
+local Confirmed = false
+
+WindUI:Popup({
+    Title = gradient("RbScript Hub", Color3.fromHex("#6A11CB"), Color3.fromHex("#2575FC")),
+    Icon = "sparkles",
+    IconThemed = true,
+    Content = "欢迎使用付费版！",
+    Buttons = {
+        {
+            Title = "取消",
+            Callback = function() end,
+            Variant = "Secondary",
+        },
+        {
+            Title = "确认",
+            Icon = "arrow-right",
+            Callback = function() Confirmed = true end,
+            Variant = "Primary",
+        }
+    }
+})
+
+local Window = WindUI:CreateWindow({
+    Title = "Rb脚本中心",
+    Icon = "rbxassetid://105933835532108",
+    Author = "付费版 Yungengxin",
+    Folder = "脚本中心",
+    Size = UDim2.fromOffset(480, 360),
+    Theme = "Dark",
+    Background = WindUI:Gradient({
+        ["0"] = { Color = Color3.fromHex("#0f0c29"), Transparency = 1 },
+        ["100"] = { Color = Color3.fromHex("#302b63"), Transparency = 0.9 },
+    }, {
+        Rotation = 45,
+    }),
+    Background = "rbxassetid://133155269071576",
+    User = {
+        Enabled = true,
+        Anonymous = false,
+        Callback = function()
+            WindUI:Notify({
+                Title = "您的用户ID：",
+                Content = (game:GetService("Players").LocalPlayer.UserId),
+                Duration = 3
+            })
+        end
+    },
+    SideBarWidth = 220,
+    HideSearchBar = false,
+    ScrollBarEnabled = true
+})
+
+Window:Tag({
+    Title = "v1.0.0",
+    Color = Color3.fromHex("#30ff6a")
+})
+
+Window:CreateTopbarButton("theme-switcher", "moon", function()
+    WindUI:SetTheme(WindUI:GetCurrentTheme() == "Dark" and "Light" or "Dark")
+    WindUI:Notify({
+        Title = "Theme Changed",
+        Content = "Current theme: "..WindUI:GetCurrentTheme(),
+        Duration = 2
+    })
+end, 990)
+
+local Tabs = {
+    Main = Window:Section({ Title = "通用", Opened = true }),
+    gn = Window:Section({ Title = "功能", Opened = true }),
+    Settings = Window:Section({ Title = "UI设置", Opened = true }),
+    Utilities = Window:Section({ Title = "保存配置", Opened = true })
+}
+
+local TabHandles = {
+    xx = Tabs.Main:Tab({ Title = "游戏信息", Icon = "layout-grid" }),
+    Elements = Tabs.Main:Tab({ Title = "玩家功能", Icon = "layout-grid" }),
+    gn = Tabs.gn:Tab({ Title = "游戏功能", Icon = "layout-grid" }),
+    Appearance = Tabs.Settings:Tab({ Title = "UI外观", Icon = "brush" }),
+    Config = Tabs.Utilities:Tab({ Title = "调整配置", Icon = "settings" })
+}
+
+local seeds = {
+    "Carrot",
+    "Strawberry",
+    "Blueberry",
+    "Orange",
+    "Tomato",
+    "Corn",
+    "Daffodil",
+    "Watermelon",
+    "Pumpkin",
+    "Apple",
+    "Bamboo",
+    "Coconut",
+    "Cactus",
+    "Dragon",
+    "Mango",
+    "Grap
+    -- 更新位置
+    rootPart.CFrame = rootPart.CFrame + teleportVector
+end
+
+-- 控制开关函数
+function tpWalk:Enabled(enabled)
+    isTeleporting = enabled
+    if enabled then DisableDefaultMovement() else EnableDefaultMovement() end
+end
+
+function tpWalk:GetEnabled()
+    return isTeleporting
+end
+
+function tpWalk:SetSpeed(speed)
+    teleportDistance = speed or 0.1
+end
+
+function tpWalk:GetSpeed()
+    return teleportDistance
+end
+
+-- 每帧更新传送
+RunService.Heartbeat:Connect(function()
+    if isTeleporting then
+        Teleport()
+    end
+end)
+
+return tpWalk
+    end
+})
+
+local intensitySlider = TabHandles.Elements:Slider({
+    Title = "玩家跳跃",
+    Desc = "JumpPower",
+    Value = { Min = 0, Max = 1000, Default = 50 },
+    Callback = function(value)
+        game.Players.LocalPlayer.Character.Humanoid.JumpPower = value
+    end
+})
+
+local intensitySlider = TabHandles.Elements:Slider({
+    Title = "玩家重力",
+    Desc = "gravity",
+    Value = { Min = 0, Max = 1000, Default = 309 },
+    Callback = function(value)
+        game.Workspace.Gravity = value
+    end
+})
+
+
+
+TabHandles.Elements:Divider()
+
+local featureToggle = TabHandles.Elements:Toggle({
+    Title = "夜视",
+    Desc = "使你的游戏亮度提高",
+    Value = false,
+    Callback = function(state) 
+        if state then
+		    game.Lighting.Ambient = Color3.new(1, 1, 1)
+            else
+		    game.Lighting.Ambient = Color3.new(0, 0, 0)
+            end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "夜视已开启，若仍不清楚可开启去雾功能" or "夜视已关闭",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+
+xrayEnabled = false
+function xray()
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("BasePart") and not v.Parent:FindFirstChildWhichIsA("Humanoid") and not v.Parent.Parent:FindFirstChildWhichIsA("Humanoid") then
+            v.LocalTransparencyModifier = xrayEnabled and 0.5 or 0
+        end
+    end
+end
+
+local featureToggle = TabHandles.Elements:Toggle({
+    Title = "地图透视",
+    Desc = "Xray",
+    Value = false,
+    Callback = function(state) 
+        if state then
+		    xrayEnabled = true
+    xray()
+            else
+		    xrayEnabled = false
+    xray()
+            end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "地图透视已开启，若仍不清楚可开启其他视觉功能" or "地图透视已关闭",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+
+local toggleState = false
+
+game:GetService("Players").LocalPlayer.Idled:connect(function()
+	game:GetService("VirtualUser"):Button2Down(Vector2.new(0,0),workspace.CurrentCamera.CFrame)
+	wait(1)
+	game:GetService("VirtualUser"):Button2Up(Vector2.new(0,0),workspace.CurrentCamera.CFrame)
+end)
+function NoFog()
+    local c = game.Lighting
+    c.FogEnd = 100000
+    for r, v in pairs(c:GetDescendants()) do
+        if v:IsA("Atmosphere") then
+            v:Destroy()
+        end
+    end
+end
+TabHandles.Elements:Button({
+    Title = "去雾",
+    Desc = "一键去除游戏中的雾",
+    Icon = "bell",
+    Callback = function()
+NoFog()
+local Sound = Instance.new("Sound",game:GetService("SoundService"))
+            Sound.SoundId = "rbxassetid://2865227271"
+            Sound:Play()
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = "已去雾",
+            Icon = "bell",
+            Duration = 3
+        })
+    end
+})
+TabHandles.Elements:Divider()
+
+TabHandles.Elements:Button({
+    Title = "飞行",
+    Desc = "传统的飞行",
+    Icon = "bell",
+    Callback = function()
+loadstring(game:HttpGet("https://pastebin.com/raw/CPSm1udG"))()
+local Sound = Instance.new("Sound",game:GetService("SoundService"))
+            Sound.SoundId = "rbxassetid://2865227271"
+            Sound:Play()
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = "成功加载飞行",
+            Icon = "bell",
+            Duration = 3
+        })
+    end
+})
+local cssdkq = false
+local cssd = TabHandles.gn:Toggle({
+    Title = "自动刷速度",
+    Desc = "城市内使用",
+    Value = cssdkq,
+    Callback = function(state) 
+        cssdkq = state
+        if state then
+            while cssdkq do
+                game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+    game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","City")
+            wait(0.000000000000000000000000000000000000000000000000000000000000000000000000001)
+            end
+        end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启自动刷速度" or "已关闭自动刷速度",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+local bxsdkq = false
+local bxsd = TabHandles.gn:Toggle({
+    Title = "自动刷速度",
+    Desc = "白雪城市内使用",
+    Value = bxsdkq,
+    Callback = function(state) 
+        bxsdkq = state
+        if state then
+            while bxsdkq do
+                game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Snow City")
+            wait(0.000000000000000000000000000000000000000000000000000000000000000000000000001)
+            end
+        end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启自动刷速度" or "已关闭自动刷速度",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+
+local dysdkq = false
+local dysd = TabHandles.gn:Toggle({
+    Title = "自动刷速度",
+    Desc = "岩浆城市内使用",
+    Value = dysdkq,
+    Callback = function(state) 
+        dysdkq = state
+        if state then
+            while dysdkq do
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Magma City")
+            wait(0.000000000000000000000000000000000000000000000000000000000000000000000000001)
+            end
+        end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启自动刷速度" or "已关闭自动刷速度",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+
+local cqsdkq = false
+local cqsd = TabHandles.gn:Toggle({
+    Title = "自动刷速度",
+    Desc = "传奇公路内使用",
+    Value = cqsdkq,
+    Callback = function(state) 
+        cqsdkq = state
+        if state then
+            while cqsdkq do
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Red Orb","Legends Highway")
+            wait(0.000000000000000000000000000000000000000000000000000000000000000000000000001)
+            end
+        end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启自动刷速度" or "已关闭自动刷速度",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+TabHandles.gn:Divider()
+local cskq = false
+local cs = TabHandles.gn:Toggle({
+    Title = "自动重生",
+    Desc = "可重生时将自动重生",
+    Value = cskq,
+    Callback = function(state) 
+        cskq = state
+        if state then
+            while cskq do
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("rebirthEvent"):FireServer("rebirthRequest")
+            wait(0.000000000000000000000000000000000000000000000000000000000000000000000000001)
+            end
+        end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启自动重生" or "已关闭自动重生",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+TabHandles.gn:Divider()
+local cszskq = false
+local cszs = TabHandles.gn:Toggle({
+    Title = "自动刷钻石",
+    Desc = "城市内使用",
+    Value = cszskq,
+    Callback = function(state) 
+        cszskq = state
+        if state then
+            while cszskq do
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","City")
+            wait(0.000000000000000000000000000000000000000000000000000000000000000000000000001)
+            end
+        end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启自动刷钻石" or "已关闭自动刷钻石",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+
+local bxzskq = false
+local bxzs = TabHandles.gn:Toggle({
+    Title = "自动刷钻石",
+    Desc = "白雪城市内使用",
+    Value = bxzskq,
+    Callback = function(state) 
+        bxzskq = state
+        if state then
+            while bxzskq do
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Snow City")
+            wait(0.000000000000000000000000000000000000000000000000000000000000000000000000001)
+            end
+        end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启自动刷钻石" or "已关闭自动刷钻石",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+
+local yjzskq = false
+local yjzs = TabHandles.gn:Toggle({
+    Title = "自动刷钻石",
+    Desc = "岩浆城市内使用",
+    Value = yjzskq,
+    Callback = function(state) 
+        yjzskq = state
+        if state then
+            while yjzskq do
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Magma City")
+            wait(0.000000000000000000000000000000000000000000000000000000000000000000000000001)
+            end
+        end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启自动刷钻石" or "已关闭自动刷钻石",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+
+local cqzskq = false
+local cqzs = TabHandles.gn:Toggle({
+    Title = "自动刷钻石",
+    Desc = "传奇公路内使用",
+    Value = cqzskq,
+    Callback = function(state) 
+        cqzskq = state
+        if state then
+            while cqzskq do
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+game:GetService("ReplicatedStorage"):WaitForChild("rEvents"):WaitForChild("orbEvent"):FireServer("collectOrb","Gem","Legends Highway")
+            wait(0.000000000000000000000000000000000000000000000000000000000000000000000000001)
+            end
+        end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启自动刷钻石" or "已关闭自动刷钻石",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+local q = {
+    CFrame.new(-278.8976135253906, 66.09315490722656, -10946.564453125),
+    CFrame.new(3980.05029296875, 159.91925048828125, 5589.21533203125),
+    CFrame.new(137.6853485107422, 75.40111541748047, -5972.4873046875),
+    CFrame.new(-15376.439453125, 412.2984619140625, 4475.322265625),
+    CFrame.new(-489.440673828125, 98.277099609375, 2502.03564453125),
+    CFrame.new(-15167.5068359375, 382.1965026855469, 4888.2900390625),
+    CFrame.new(2094.217041015625, 251.98931884765625, 12877.951171875),
+    CFrame.new(-1645.1728515625, 69.02545928955078, 5337.923828125),
+    CFrame.new(-13254.447265625, 222.44158935546875, 4891.56005859375),
+    CFrame.new(-533.439208984375, 58.4377326965332, 209.794921875),
+    CFrame.new(473.2319641113281, 66.08084106445312, -10867.8388671875),
+    CFrame.new(2333.369873046875, 161.6602325439453, 13369.1240234375),
+    CFrame.new(5392.5322265625, 297.8348388671875, 5885.2138671875),
+    CFrame.new(3806.247802734375, 299.41748046875, 7225.6806640625),
+    CFrame.new(1664.3343505859375, 80.900390625, 12589.7109375),
+    CFrame.new(1769.7236328125, 80.90105438232422, 12879.7958984375),
+    CFrame.new(-11097.05859375, 200.84193420410156, 4465.34375),
+    CFrame.new(-13140.974609375, 200.84193420410156, 4465.39599609375),
+    CFrame.new(-536.3781127929688, 58.43798065185547, -133.1399688720703),
+    CFrame.new(2485.461181640625, 135.55299377441406, 12384.6455078125),
+    CFrame.new(1173.287109375, 92.03070831298828, -6024.24365234375),
+    CFrame.new(-85.52466583251953, 115.9759750366211, -107.73560333251953),
+    CFrame.new(1805.7076416015625, 90.94168853759766, 4617.30712890625),
+    CFrame.new(-350.6163330078125, 66.06715393066406, -8732.2490234375),
+    CFrame.new(5666.32861328125, 326.5240478515625, 6494.826171875),
+    CFrame.new(4516.66845703125, 221.20545959472656, 7181.7421875),
+    CFrame.new(-1746.5504150390625, 150.5835418701172, 5372.54248046875),
+    CFrame.new(5361.96826171875, 297.8207092285156, 7025.44482421875),
+    CFrame.new(4650.1669921875, 221.213134765625, 5608.54345703125),
+    CFrame.new(-12993.1826171875, 200.82785034179688, 5222.71337890625),
+    CFrame.new(355.5094299316406, 111.75679779052734, -10924.6923828125),
+    CFrame.new(1942.0057373046875, 93.18344116210938, -2047.2164306640625),
+    CFrame.new(-15156.52734375, 355.08978271484375, 4141.91357421875),
+    CFrame.new(2062.114990234375, 159.88404846191406, 4374.28076171875),
+    CFrame.new(230.04505920410156, 94.17676544189453, 80.71623229980469),
+}
+
+local sqkq = false
+local sq = TabHandles.gn:Toggle({
+    Title = "自动刷圈",
+    Desc = "传奇公路内使用",
+    Value = sqkq,
+    Callback = function(state) 
+        sqkq = state
+        if state then
+            while sqkq do
+                for _, zdsq in ipairs(q) do
+                    game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = zdsq
+                    wait(0.0000000000000000000000000000000000000000000000000000000000000000000000001)
+                end
+            wait(0.000000000000000000000000000000000000000000000000000000000000000000000000001)
+            end
+        else
+game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-568.6292114257812, 3.1723721027374268, 412.86492919921875)
+        end
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = state and "已开启自动刷圈" or "已关闭自动刷圈",
+            Icon = state and "check" or "x",
+            Duration = 2
+        })
+    end
+})
+
+TabHandles.csgn:Button({
+    Title = "传送至城市（出生点）",
+    Icon = "bell",
+    Callback = function()
+game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-568.6292114257812, 3.1723721027374268, 412.86492919921875)
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = "传送成功",
+            Icon = "bell",
+            Duration = 3
+        })
+    end
+})
+
+TabHandles.csgn:Button({
+    Title = "传送至神秘洞穴",
+    Icon = "bell",
+    Callback = function()
+game:GetService("Players").LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-9683.048828125, 58.352359771728516, 3136.626953125)
+        WindUI:Notify({
+            Title = "Rb脚本中心：",
+            Content = "传送成功",
+            Icon = "bell",
+            Duration = 3
+        })
+    end
+})
+
+TabHandles
